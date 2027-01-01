@@ -58,7 +58,7 @@ src/
 ## Key Decisions & Trade-offs
 
 - **No sign-in required:** Opens immediately for anyone, with zero accounts or login gates.
-- **100% browser-side validation (with optional live API proxy):** Format validation runs completely locally so pasted client lists never leave the browser by default. An optional serverless proxy (`api/company.ts`) connects to FileSure's official `GET /v1/companies/{cin}` API when `FILESURE_API_KEY` is configured on Vercel.
+- **100% browser-side validation:** CAs and lawyers routinely paste confidential client lists. Running the parser locally with `connect-src 'none'` enforces zero data exfiltration at the browser level.
 - **Format check vs. live MCA lookup:** Clearly disclosed in the UI and footer that this verifies structure only — it does not fabricate company names, directors, or active/struck-off status.
 - **Warnings vs. hard errors:** Real registry data contains edge cases (legacy `OR`/`TG`/`UR`/`DD`/`DN`, `L`+`PTC` for listed debt/NCDs, `CT` in 1999). Unusual combinations emit `Review` / `Info` notes instead of false rejections.
 - **Deterministic auto-fixes only:** Ambiguous errors (like `DH`, which could be `DN` or `DD`) explain both options without guessing an auto-fix.
@@ -81,7 +81,7 @@ src/
 
 ## Security & Privacy
 
-- **Zero third-party data exfiltration** — production builds enforce `connect-src 'self'` via Content Security Policy, so browser requests can only target the same-origin `/api/company` proxy when live lookup is enabled (never third-party trackers or exposed API keys).
+- **Zero data exfiltration** — production builds enforce `connect-src 'none'` via Content Security Policy, so the browser itself blocks outbound `fetch`, `XHR`, `WebSocket`, and `sendBeacon` requests.
 - **XSS & clickjacking protection** — strict CSP (`script-src 'self'`, `object-src 'none'`, `form-action 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, and a locked-down `Permissions-Policy` in both `vercel.json` and `netlify.toml`. GitHub Pages also gets the CSP `<meta>` tag injected automatically at build time.
 - **Spreadsheet formula-injection protection** — both CSV exports and TSV clipboard copies neutralize leading `=`, `+`, `-`, `@` (including after leading whitespace) and strip/flatten control characters (`\t`, `\r`, `\n`, `\v`, `\f`) to keep columns aligned.
 - **Upload & DoS guards** — rejects non-text/binary uploads (null-byte check, 5 MB file limit) and caps parsing at `25,000` lines / `2M` chars so massive pastes cannot freeze the tab.
@@ -101,6 +101,6 @@ npm run preview  # Preview production build locally
 
 `vite.config.ts` uses `base: './'`, so the static `dist/` build works on **any** free host with zero extra path tweaking:
 
-- **Vercel** *(recommended for live lookup)*: Import the GitHub repo — `vercel.json` is pre-configured, and `api/company.ts` deploys automatically as `/api/company`. To enable real FileSure master data, set `FILESURE_API_KEY` in Vercel Project Settings → Environment Variables (free `fsk_test_...` sandbox keys work with no credit card; see `.env.example`).
-- **Netlify**: Connect the GitHub repo — `netlify.toml` is pre-configured (static format-checking mode).
-- **GitHub Pages**: Push to `main` and enable **Settings → Pages → Source: GitHub Actions** — `.github/workflows/deploy.yml` runs tests, builds, and deploys automatically (static format-checking mode).
+- **Vercel**: Import the GitHub repo — `vercel.json` is pre-configured.
+- **Netlify**: Connect the GitHub repo — `netlify.toml` is pre-configured.
+- **GitHub Pages**: Push to `main` and enable **Settings → Pages → Source: GitHub Actions** — `.github/workflows/deploy.yml` runs tests, builds, and deploys automatically.
